@@ -52,7 +52,21 @@ async function main() {
     throw new Error(`Overpass request failed: ${res.status} ${res.statusText}`);
   }
 
-  const data = (await res.json()) as { elements?: OverpassElement[]; remark?: string };
+  // Read as text first, not res.json() directly - if something between this
+  // machine and overpass-api.de (an antivirus, a corporate TLS-inspecting
+  // proxy, a VPN client) is intercepting the request, the body might not be
+  // real Overpass output at all. Printing it beats guessing.
+  const contentType = res.headers.get("content-type");
+  const raw = await res.text();
+  let data: { elements?: OverpassElement[]; remark?: string };
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    throw new Error(
+      `Overpass response wasn't valid JSON (HTTP ${res.status}, content-type: ${contentType}). ` +
+        `First 500 characters of the actual response body:\n${raw.slice(0, 500)}`
+    );
+  }
   // Overpass's public instance sometimes answers a soft error (query
   // rejected, server overloaded, rate-limited) with HTTP 200 and a body
   // that has no "elements" array at all, just a "remark" explaining why -
@@ -61,8 +75,8 @@ async function main() {
   // command, or try a smaller bounding box.
   if (!data.elements) {
     throw new Error(
-      `Overpass returned no data${data.remark ? `: ${data.remark}` : " (no reason given)"}. ` +
-        "This is usually transient (the public instance is busy/rate-limited) - wait a minute and rerun the same command, or try a smaller bounding box."
+      `Overpass returned no "elements" field${data.remark ? ` (remark: ${data.remark})` : ""}. ` +
+        `HTTP ${res.status}, content-type: ${contentType}. Full response body:\n${raw.slice(0, 1000)}`
     );
   }
   console.log(`Got ${data.elements.length} elements from OSM.`);
