@@ -27,9 +27,11 @@ deliberately left out - cookie consent and analytics - and why).
 
 The map centers on the visitor's real location via browser geolocation
 (falls back to a fixed default if denied/unavailable). The search radius
-defaults to (and resets to, on every pan/zoom) whatever's currently
-visible on screen, so it can't quietly disagree with what's on the map -
-narrow it further with the sidebar slider if a busy area gets cluttered.
+starts at whatever's visible on screen on first load, so the initial view
+isn't an arbitrary fixed number - after that it's entirely controlled by
+the sidebar slider. Panning or zooming only recenters the query; it never
+changes the radius you've set.
+
 A **satellite/street toggle** (bottom-right on the map) switches basemaps
 without losing any of the plotted pins. Zero counts for cameras/facilities
 in your area almost always means no data has been imported there yet (see
@@ -70,10 +72,19 @@ cd packages/api
 cp .env.example .env
 npm install
 npx prisma migrate dev --name init
-npm run seed:facilities:sample   # loads the sample/placeholder CSVs
 npm run seed:legal-aid:sample    # loads the sample/placeholder legal aid CSV
 npm run seed:kyr                 # loads the general know-your-rights content
 npm run create-admin -- --username you --password 'a real passphrase, 12+ chars'
+
+# Real camera/facility data for the area you want to see on the map - pick a
+# bounding box (minLat minLon maxLat maxLon). Example below is Chicago; see
+# docs/DATA_SOURCES.md for sourcing details. Skipping this step is why a
+# fresh clone shows an empty map: seed:facilities:sample only loads
+# placeholder rows (literally lat/lon 0,0 - see the warning in that file),
+# never real coverage, and cameras have no sample data at all.
+npm run seed:police -- 41.6 -87.9 42.1 -87.5        # facilities: police/sheriff from OSM
+npm run seed:cameras:osm -- 41.6 -87.9 42.1 -87.5   # ALPR cameras from OSM (DeFlock's own source)
+
 npm run dev                       # http://localhost:4000
 
 # 3. Web

@@ -52,14 +52,11 @@ export function Sidebar({
         Activity reports ({counts.reports})
       </label>
 
-      {/* Defaults to (and resets to, on every pan/zoom) the radius that
-          matches what's actually visible - see MapView.tsx's
-          onViewportChange. That auto-follow is what fixed pins seeming to
-          vanish (a fixed slider value could badly disagree with what was
-          on screen). The slider layers manual narrowing on top of that
-          default, for decluttering a busy area - drag it below the
-          on-screen value to see less, and it'll snap back to matching the
-          view again next time you pan or zoom. */}
+      {/* Defaults to a radius matching the initial viewport (see MapView.tsx's
+          onViewportChange) so the first view isn't an arbitrary fixed
+          number that might disagree with what's on screen. After that it's
+          entirely user-controlled - panning or zooming recenters the query
+          but never changes this value. */}
       <div className="radius-control">
         <label>Search radius: {radiusKm.toFixed(1)} km</label>
         <input

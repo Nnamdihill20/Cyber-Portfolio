@@ -55,10 +55,13 @@ interface Props {
   visibleLayers: { cameras: boolean; facilities: boolean; reports: boolean };
   onMapClick: (lat: number, lon: number) => void;
   onFlagReport: (id: string) => void;
-  // Fires on load and on every pan/zoom, radius covering the full visible
-  // viewport (not an arbitrary fixed default) - see docs on why a fixed
-  // radius disconnected from what's on screen made pins seem to vanish.
-  onViewportChange: (lat: number, lon: number, radiusKm: number) => void;
+  // Fires on every pan/zoom with the new center. radiusKm is only included
+  // once, on initial load, as a sane viewport-sized default (see docs on why
+  // a fixed default disconnected from what's on screen made pins seem to
+  // vanish) - every call after that omits it, so panning/zooming never
+  // overrides a radius the user picked with the sidebar slider. See
+  // reportViewport below.
+  onViewportChange: (lat: number, lon: number, radiusKm?: number) => void;
 }
 
 export interface MapViewHandle {
@@ -157,8 +160,21 @@ export const MapView = forwardRef<MapViewHandle, Props>(function MapView(
 
     const markerLayers = ["cameras-layer", "facilities-layer", "reports-layer"];
 
-    const reportViewport = () => {
+    // includeRadius is true only for the very first call (on "load" below) -
+    // it derives a radius that matches the initial viewport, purely as a
+    // reasonable starting point. Every later call (on "moveend", i.e. every
+    // pan/zoom/flyTo) omits it and only recenters: the radius from then on
+    // is whatever the user has set via the sidebar slider. An earlier
+    // version recomputed the radius from the viewport on every moveend,
+    // which silently overwrote the slider's value on every zoom - the
+    // search radius "snapping" back to match the view instead of staying
+    // where the user put it.
+    const reportViewport = (includeRadius: boolean) => {
       const c = map.getCenter();
+      if (!includeRadius) {
+        onViewportChange(c.lat, c.lng);
+        return;
+      }
       const bounds = map.getBounds();
       const radiusKm = Math.min(
         MAX_RADIUS_KM,
@@ -167,11 +183,9 @@ export const MapView = forwardRef<MapViewHandle, Props>(function MapView(
       onViewportChange(c.lat, c.lng, radiusKm);
     };
 
-    // "Nearby" is only meaningful relative to what's actually on screen -
-    // refetch centered on wherever the user pans/zooms to, with a radius
-    // that covers the whole visible area (not an arbitrary fixed default -
-    // that's what made cameras/facilities/reports seem to vanish before).
-    map.on("moveend", reportViewport);
+    // "Nearby" is relative to wherever the user pans/zooms/flies to -
+    // recenter the query on every move, but never touch the radius here.
+    map.on("moveend", () => reportViewport(false));
 
     map.on("click", (e) => {
       // A click that landed on an existing pin is handled by that layer's own
@@ -317,7 +331,7 @@ export const MapView = forwardRef<MapViewHandle, Props>(function MapView(
 
     map.on("load", () => {
       attachDataLayers();
-      reportViewport(); // get an initial radius immediately, don't wait for the first pan
+      reportViewport(true); // get an initial radius immediately, don't wait for the first pan
     });
 
     return () => {

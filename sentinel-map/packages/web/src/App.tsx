@@ -148,7 +148,10 @@ export default function App() {
         onFlagReport={handleFlagReport}
         onViewportChange={(lat, lon, km) => {
           setCenter([lon, lat]);
-          setRadiusKm(km);
+          // km is only present on the initial viewport report (see
+          // MapView's reportViewport) - every later pan/zoom/flyTo omits it
+          // so it never overrides a radius the user set via the slider.
+          if (km !== undefined) setRadiusKm(km);
         }}
       />
       <Sidebar
