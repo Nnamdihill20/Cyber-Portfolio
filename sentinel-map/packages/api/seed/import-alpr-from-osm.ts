@@ -52,6 +52,15 @@ interface OverpassElement {
   tags?: Record<string, string>;
 }
 
+// Overpass's non-JSON error responses are an HTML page with the actual
+// message in a `<strong style="color:#FF0000">...</strong>` block - see
+// the matching comment in import-osm-police.ts.
+function extractOverpassHtmlError(html: string): string | undefined {
+  const match = html.match(/<strong style="color:#FF0000">([\s\S]*?)<\/strong>/);
+  if (!match) return undefined;
+  return `Overpass says: ${match[1].replace(/<[^>]+>/g, "").trim()}`;
+}
+
 // Matches free-text `manufacturer` tag values (contributors don't use a
 // controlled vocabulary) onto our enum. Order matters where one name could
 // be a substring of another's variant spelling - most specific first.
@@ -130,7 +139,7 @@ async function main() {
   } catch {
     throw new Error(
       `Overpass response wasn't valid JSON (HTTP ${res.status}, content-type: ${contentType}). ` +
-        `First 500 characters of the actual response body:\n${raw.slice(0, 500)}`
+        `${extractOverpassHtmlError(raw) ?? `First 2000 characters of the actual response body:\n${raw.slice(0, 2000)}`}`
     );
   }
   // Overpass can answer a soft error (busy/rate-limited/rejected query)

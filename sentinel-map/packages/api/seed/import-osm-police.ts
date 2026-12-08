@@ -30,6 +30,17 @@ interface OverpassElement {
   tags?: Record<string, string>;
 }
 
+// Overpass's non-JSON error responses are an HTML page with the actual
+// message in a `<strong style="color:#FF0000">...</strong>` block,
+// surrounded by boilerplate (ODbL notice, DOCTYPE, etc.) that's just noise
+// here - pull out the one line that matters instead of dumping the whole
+// page.
+function extractOverpassHtmlError(html: string): string | undefined {
+  const match = html.match(/<strong style="color:#FF0000">([\s\S]*?)<\/strong>/);
+  if (!match) return undefined;
+  return `Overpass says: ${match[1].replace(/<[^>]+>/g, "").trim()}`;
+}
+
 async function main() {
   const [minLat, minLon, maxLat, maxLon] = process.argv.slice(2).map(Number);
   if ([minLat, minLon, maxLat, maxLon].some((n) => Number.isNaN(n))) {
@@ -89,7 +100,7 @@ async function main() {
   } catch {
     throw new Error(
       `Overpass response wasn't valid JSON (HTTP ${res.status}, content-type: ${contentType}). ` +
-        `First 500 characters of the actual response body:\n${raw.slice(0, 500)}`
+        `${extractOverpassHtmlError(raw) ?? `First 2000 characters of the actual response body:\n${raw.slice(0, 2000)}`}`
     );
   }
   // Overpass's public instance sometimes answers a soft error (query
