@@ -51,7 +51,14 @@ async function main() {
   console.log("Querying Overpass API...");
   const res = await fetch(OVERPASS_URL, {
     method: "POST",
-    headers: { "Content-Type": "text/plain" },
+    headers: {
+      "Content-Type": "text/plain",
+      // Overpass's own fair-use policy asks for this, and its rate limiter
+      // hits requests with no User-Agent (or a generic runtime default like
+      // Node's) harder than ones that identify the app - see
+      // https://dev.overpass-api.de/overpass-doc/en/preface/commons.html
+      "User-Agent": "SentinelMap-SeedScript/1.0 (+https://github.com/Nnamdihill20/Cyber-Portfolio)",
+    },
     body: query,
   });
 

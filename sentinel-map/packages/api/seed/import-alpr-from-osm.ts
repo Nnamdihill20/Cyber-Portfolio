@@ -95,7 +95,13 @@ async function main() {
   console.log("Querying Overpass API for ALPR-tagged nodes...");
   const res = await fetch(OVERPASS_URL, {
     method: "POST",
-    headers: { "Content-Type": "text/plain" },
+    headers: {
+      "Content-Type": "text/plain",
+      // See the matching comment in import-osm-police.ts - Overpass's fair-
+      // use policy asks for a descriptive User-Agent and rate-limits
+      // requests harder without one.
+      "User-Agent": "SentinelMap-SeedScript/1.0 (+https://github.com/Nnamdihill20/Cyber-Portfolio)",
+    },
     body: query,
   });
 
