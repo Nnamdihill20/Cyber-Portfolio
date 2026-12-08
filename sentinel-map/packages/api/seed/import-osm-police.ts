@@ -30,15 +30,23 @@ interface OverpassElement {
   tags?: Record<string, string>;
 }
 
-// Overpass's non-JSON error responses are an HTML page with the actual
-// message in a `<strong style="color:#FF0000">...</strong>` block,
-// surrounded by boilerplate (ODbL notice, DOCTYPE, etc.) that's just noise
-// here - pull out the one line that matters instead of dumping the whole
-// page.
+// Overpass's non-JSON error responses are an HTML page where
+// `<strong style="color:#FF0000">Error</strong>` is just a red "Error"
+// label - the actual message is the text that follows it (e.g. "Error:
+// runtime error: Query timed out..."), not the label itself. Grab
+// everything from that marker onward, strip tags, and collapse whitespace
+// rather than trying to match the exact surrounding markup, which varies.
 function extractOverpassHtmlError(html: string): string | undefined {
-  const match = html.match(/<strong style="color:#FF0000">([\s\S]*?)<\/strong>/);
-  if (!match) return undefined;
-  return `Overpass says: ${match[1].replace(/<[^>]+>/g, "").trim()}`;
+  const markerIdx = html.indexOf('color:#FF0000');
+  if (markerIdx === -1) return undefined;
+  const tagEnd = html.indexOf(">", markerIdx); // end of the opening <strong ...> tag itself
+  const start = tagEnd === -1 ? markerIdx : tagEnd + 1;
+  const snippet = html
+    .slice(start, start + 1000)
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return `Overpass says: ${snippet}`;
 }
 
 async function main() {

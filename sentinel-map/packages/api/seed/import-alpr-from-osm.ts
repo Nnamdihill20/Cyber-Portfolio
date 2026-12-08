@@ -52,13 +52,20 @@ interface OverpassElement {
   tags?: Record<string, string>;
 }
 
-// Overpass's non-JSON error responses are an HTML page with the actual
-// message in a `<strong style="color:#FF0000">...</strong>` block - see
-// the matching comment in import-osm-police.ts.
+// Overpass's non-JSON error responses are an HTML page where the red
+// "Error" label is just that - a label - and the real message follows it.
+// See the matching comment in import-osm-police.ts.
 function extractOverpassHtmlError(html: string): string | undefined {
-  const match = html.match(/<strong style="color:#FF0000">([\s\S]*?)<\/strong>/);
-  if (!match) return undefined;
-  return `Overpass says: ${match[1].replace(/<[^>]+>/g, "").trim()}`;
+  const markerIdx = html.indexOf('color:#FF0000');
+  if (markerIdx === -1) return undefined;
+  const tagEnd = html.indexOf(">", markerIdx); // end of the opening <strong ...> tag itself
+  const start = tagEnd === -1 ? markerIdx : tagEnd + 1;
+  const snippet = html
+    .slice(start, start + 1000)
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return `Overpass says: ${snippet}`;
 }
 
 // Matches free-text `manufacturer` tag values (contributors don't use a
