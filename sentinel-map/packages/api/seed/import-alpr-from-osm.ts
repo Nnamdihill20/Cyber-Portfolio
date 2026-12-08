@@ -34,7 +34,14 @@ import "dotenv/config";
 import { PrismaClient, AlprVendor } from "@prisma/client";
 
 const prisma = new PrismaClient();
-const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
+// Overridable - see the matching comment in import-osm-police.ts.
+// overpass-api.de can ban an IP/network outright ("You are permanently
+// banned"), which no retry fixes - only pointing at a different Overpass
+// instance does. Public mirrors on independent infrastructure:
+// https://overpass.kumi.systems/api/interpreter,
+// https://overpass.osm.ch/api/interpreter,
+// https://overpass.openstreetmap.ru/api/interpreter.
+const OVERPASS_URL = process.env.OVERPASS_URL ?? "https://overpass-api.de/api/interpreter";
 
 interface OverpassElement {
   type: "node" | "way" | "relation";

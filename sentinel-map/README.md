@@ -40,6 +40,11 @@ real coverage. For ALPR cameras specifically, prefer
 `npm run seed:cameras:osm <minLat> <minLon> <maxLat> <maxLon>` in
 `packages/api` over the sample CSV - it pulls real, current camera data
 straight from OpenStreetMap (DeFlock's own data source) for any area, live.
+Both OSM seed scripts (`seed:police`, `seed:cameras:osm`) default to the
+public `overpass-api.de` instance, which permanently bans some IPs/networks
+outright (no retry fixes that) - if you see "You are permanently banned"
+instead of real data, set `OVERPASS_URL` to a different public mirror, e.g.
+`OVERPASS_URL=https://overpass.kumi.systems/api/interpreter npm run seed:police -- 41.6 -87.9 42.1 -87.5`.
 
 Alongside the map: a **know-your-rights** panel (state + language selector)
 and a **legal aid directory** (nearest-first, plus statewide/national

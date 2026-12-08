@@ -12,7 +12,14 @@ import "dotenv/config";
 import { PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();
-const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
+// Overridable because overpass-api.de bans IPs/networks outright (not a
+// rate limit - a flat "You are permanently banned" response) and that's
+// final: there's no retry or backoff that fixes it, only querying a
+// different Overpass instance. Public mirrors on independent
+// infrastructure: https://overpass.kumi.systems/api/interpreter,
+// https://overpass.osm.ch/api/interpreter,
+// https://overpass.openstreetmap.ru/api/interpreter.
+const OVERPASS_URL = process.env.OVERPASS_URL ?? "https://overpass-api.de/api/interpreter";
 
 interface OverpassElement {
   type: "node" | "way" | "relation";
