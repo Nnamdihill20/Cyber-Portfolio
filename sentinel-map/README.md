@@ -44,7 +44,15 @@ Both OSM seed scripts (`seed:police`, `seed:cameras:osm`) default to the
 public `overpass-api.de` instance, which permanently bans some IPs/networks
 outright (no retry fixes that) - if you see "You are permanently banned"
 instead of real data, set `OVERPASS_URL` to a different public mirror, e.g.
-`OVERPASS_URL=https://overpass.kumi.systems/api/interpreter npm run seed:police -- 41.6 -87.9 42.1 -87.5`.
+`OVERPASS_URL=https://overpass.kumi.systems/api/interpreter npm run seed:police -- 41.6 -87.9 42.1 -87.5`
+(PowerShell: `$env:OVERPASS_URL="..."` on its own line first). If every public
+mirror you try is down, rate-limited, or blocked from your network at once,
+run the same query at [overpass-turbo.eu](https://overpass-turbo.eu) in a
+regular browser instead, export the result as "raw data" (not GeoJSON -
+that's the Overpass JSON format these scripts already parse), and import
+that file directly with no network call at all:
+`npm run seed:police -- --file path/to/export.json` (same flag for
+`seed:cameras:osm`).
 
 Alongside the map: a **know-your-rights** panel (state + language selector)
 and a **legal aid directory** (nearest-first, plus statewide/national

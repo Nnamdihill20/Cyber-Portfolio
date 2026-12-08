@@ -29,8 +29,19 @@
  * with repeated huge requests (see https://overpass-api.de/ for their fair
  * use guidance, and consider a regional Overpass mirror or self-hosting
  * Overpass for heavy/repeated use).
+ *
+ * Every public Overpass mirror can be unreliable at once (outright bans,
+ * rate limits, a backend outage on one specific mirror) - when none of them
+ * work, run the same query at https://overpass-turbo.eu in a regular
+ * browser instead (same query language, a GUI, and no server-to-server
+ * fetch to get blocked), export the result as "raw data" (the Overpass
+ * JSON format, the same {elements: [...]} shape this script already
+ * parses), save it, and import that file directly instead of hitting the
+ * network at all:
+ *   ts-node seed/import-alpr-from-osm.ts --file path/to/export.json
  */
 import "dotenv/config";
+import fs from "fs";
 import { PrismaClient, AlprVendor } from "@prisma/client";
 
 const prisma = new PrismaClient();
@@ -90,15 +101,17 @@ function detectVendor(manufacturer: string | undefined): AlprVendor {
   return "OTHER"; // tagged with a manufacturer, just not one of our known enum values
 }
 
-async function main() {
-  const [minLat, minLon, maxLat, maxLon] = process.argv.slice(2).map(Number);
-  if ([minLat, minLon, maxLat, maxLon].some((n) => Number.isNaN(n))) {
-    console.error(
-      "Usage: ts-node seed/import-alpr-from-osm.ts <minLat> <minLon> <maxLat> <maxLon>"
-    );
-    process.exit(1);
-  }
+function getArg(name: string): string | undefined {
+  const idx = process.argv.indexOf(`--${name}`);
+  return idx >= 0 ? process.argv[idx + 1] : undefined;
+}
 
+async function fetchElementsFromOverpass(
+  minLat: number,
+  minLon: number,
+  maxLat: number,
+  maxLon: number
+): Promise<OverpassElement[]> {
   const query = `
     [out:json][timeout:120];
     (
@@ -159,9 +172,37 @@ async function main() {
     );
   }
   console.log(`Got ${data.elements.length} ALPR-tagged elements from OSM.`);
+  return data.elements;
+}
+
+async function main() {
+  const file = getArg("file");
+  let elements: OverpassElement[];
+
+  if (file) {
+    // Bypass the network entirely - see the usage comment at the top of
+    // this file for how to get this export from overpass-turbo.eu.
+    const raw = fs.readFileSync(file, "utf-8");
+    const data = JSON.parse(raw) as { elements?: OverpassElement[] };
+    if (!data.elements) {
+      throw new Error(`${file} has no "elements" array - is this a raw-data Overpass JSON export?`);
+    }
+    console.log(`Read ${data.elements.length} elements from ${file}.`);
+    elements = data.elements;
+  } else {
+    const [minLat, minLon, maxLat, maxLon] = process.argv.slice(2).map(Number);
+    if ([minLat, minLon, maxLat, maxLon].some((n) => Number.isNaN(n))) {
+      console.error(
+        "Usage: ts-node seed/import-alpr-from-osm.ts <minLat> <minLon> <maxLat> <maxLon>\n" +
+          "   or: ts-node seed/import-alpr-from-osm.ts --file path/to/export.json"
+      );
+      process.exit(1);
+    }
+    elements = await fetchElementsFromOverpass(minLat, minLon, maxLat, maxLon);
+  }
 
   let imported = 0;
-  for (const el of data.elements) {
+  for (const el of elements) {
     const lat = el.lat ?? el.center?.lat;
     const lon = el.lon ?? el.center?.lon;
     if (lat === undefined || lon === undefined) continue;
