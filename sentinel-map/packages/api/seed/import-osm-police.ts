@@ -56,7 +56,18 @@ async function main() {
   });
 
   if (!res.ok) {
-    throw new Error(`Overpass request failed: ${res.status} ${res.statusText}`);
+    // 429 here means this instance's rate limiter sees too many concurrent/
+    // recent queries from this IP - not banned, just needs a gap between
+    // requests. Retry-After (seconds), when the server sends one, says
+    // exactly how long; otherwise a server message in the body (Overpass
+    // includes one on most 4xx/5xx) is the next best thing.
+    const retryAfter = res.headers.get("retry-after");
+    const body = await res.text().catch(() => "");
+    throw new Error(
+      `Overpass request failed: ${res.status} ${res.statusText}` +
+        (retryAfter ? ` (retry after ${retryAfter}s)` : "") +
+        (body ? `\n${body.slice(0, 500)}` : "")
+    );
   }
 
   // Read as text first, not res.json() directly - if something between this

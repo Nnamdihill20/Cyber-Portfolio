@@ -100,7 +100,16 @@ async function main() {
   });
 
   if (!res.ok) {
-    throw new Error(`Overpass request failed: ${res.status} ${res.statusText}`);
+    // See the matching comment in import-osm-police.ts - 429 means this
+    // instance's rate limiter, not a ban; Retry-After (when sent) or the
+    // response body usually says how long to wait.
+    const retryAfter = res.headers.get("retry-after");
+    const body = await res.text().catch(() => "");
+    throw new Error(
+      `Overpass request failed: ${res.status} ${res.statusText}` +
+        (retryAfter ? ` (retry after ${retryAfter}s)` : "") +
+        (body ? `\n${body.slice(0, 500)}` : "")
+    );
   }
 
   // Read as text first, not res.json() directly - see the matching comment
