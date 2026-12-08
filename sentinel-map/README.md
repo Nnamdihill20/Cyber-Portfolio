@@ -48,11 +48,19 @@ instead of real data, set `OVERPASS_URL` to a different public mirror, e.g.
 (PowerShell: `$env:OVERPASS_URL="..."` on its own line first). If every public
 mirror you try is down, rate-limited, or blocked from your network at once,
 run the same query at [overpass-turbo.eu](https://overpass-turbo.eu) in a
-regular browser instead, export the result as "raw data" (not GeoJSON -
+regular browser instead, export the result as "raw OSM data" (not GeoJSON -
 that's the Overpass JSON format these scripts already parse), and import
 that file directly with no network call at all:
 `npm run seed:police -- --file path/to/export.json` (same flag for
 `seed:cameras:osm`).
+
+To seed all 50 states instead of one bounding box, use
+`npm run seed:police:nationwide` / `npm run seed:cameras:nationwide` in
+`packages/api` - one Overpass query per state with a pause between each
+(see `seed/import-nationwide.ts` for the full usage, including `--only
+IL,WI` to retry just a few states and `--delay-ms` to change the pause).
+This can take 15-30+ minutes; it prints progress per state and a summary
+of any that failed at the end, with the exact command to retry just those.
 
 Alongside the map: a **know-your-rights** panel (state + language selector)
 and a **legal aid directory** (nearest-first, plus statewide/national
