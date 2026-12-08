@@ -52,7 +52,19 @@ async function main() {
     throw new Error(`Overpass request failed: ${res.status} ${res.statusText}`);
   }
 
-  const data = (await res.json()) as { elements: OverpassElement[] };
+  const data = (await res.json()) as { elements?: OverpassElement[]; remark?: string };
+  // Overpass's public instance sometimes answers a soft error (query
+  // rejected, server overloaded, rate-limited) with HTTP 200 and a body
+  // that has no "elements" array at all, just a "remark" explaining why -
+  // surface that instead of crashing on `.length` of undefined with no clue
+  // what went wrong. Usually transient: wait a bit and rerun the same
+  // command, or try a smaller bounding box.
+  if (!data.elements) {
+    throw new Error(
+      `Overpass returned no data${data.remark ? `: ${data.remark}` : " (no reason given)"}. ` +
+        "This is usually transient (the public instance is busy/rate-limited) - wait a minute and rerun the same command, or try a smaller bounding box."
+    );
+  }
   console.log(`Got ${data.elements.length} elements from OSM.`);
 
   let imported = 0;

@@ -96,7 +96,17 @@ async function main() {
     throw new Error(`Overpass request failed: ${res.status} ${res.statusText}`);
   }
 
-  const data = (await res.json()) as { elements: OverpassElement[] };
+  const data = (await res.json()) as { elements?: OverpassElement[]; remark?: string };
+  // See the matching comment in import-osm-police.ts - Overpass can answer
+  // a soft error (busy/rate-limited/rejected query) with HTTP 200 and no
+  // "elements" array, just a "remark". Surface it instead of crashing on
+  // `.length` of undefined.
+  if (!data.elements) {
+    throw new Error(
+      `Overpass returned no data${data.remark ? `: ${data.remark}` : " (no reason given)"}. ` +
+        "This is usually transient (the public instance is busy/rate-limited) - wait a minute and rerun the same command, or try a smaller bounding box."
+    );
+  }
   console.log(`Got ${data.elements.length} ALPR-tagged elements from OSM.`);
 
   let imported = 0;
