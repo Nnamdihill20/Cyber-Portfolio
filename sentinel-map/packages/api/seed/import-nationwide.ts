@@ -41,6 +41,23 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+// A bare `TypeError: fetch failed` (the only message undici gives for a
+// connection-level failure - DNS, refused, timeout, TLS) hides the actual
+// reason in `.cause`, which `.message` alone doesn't include. Walk the
+// cause chain so a state's failure in the summary says *why*, not just
+// that something failed.
+function describeError(err: unknown): string {
+  if (!(err instanceof Error)) return String(err);
+  const parts = [err.message.split("\n")[0]];
+  let cause = (err as { cause?: unknown }).cause;
+  while (cause) {
+    const causeMessage = cause instanceof Error ? cause.message.split("\n")[0] : String(cause);
+    parts.push(causeMessage);
+    cause = cause instanceof Error ? (cause as { cause?: unknown }).cause : undefined;
+  }
+  return parts.join(" -> cause: ");
+}
+
 // Generous timeout (180s) relative to the single-bbox scripts' 60s/120s -
 // a full state is a much bigger area than one metro, and this is a one-off
 // bulk job where waiting longer per request is cheap compared to the query
@@ -110,7 +127,7 @@ async function main() {
       console.log(`  imported ${imported}`);
       results.push({ state, imported });
     } catch (err) {
-      const message = (err instanceof Error ? err.message : String(err)).split("\n")[0];
+      const message = describeError(err);
       console.error(`  FAILED: ${message}`);
       results.push({ state, error: message });
     }
